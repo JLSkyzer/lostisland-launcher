@@ -5,7 +5,7 @@ const path = require("node:path");
 const { Client } = require("minecraft-launcher-core");
 const { FORGE, FORGE_MAVEN, FORGE_SHA1, MINECRAFT } = require("./config");
 const { installerJava } = require("./java");
-const { lireManifeste, synchroniser } = require("./modpack");
+const { lireManifeste, synchroniser, poserFenetreAnticipee } = require("./modpack");
 const { telechargerTout } = require("./telechargement");
 const compte = require("./compte");
 const stockage = require("./stockage");
@@ -56,6 +56,12 @@ async function lancer(envoyer) {
 
     const synchro = await synchroniser(dossier, m, r.optionnels, { signal, progression: etape("Téléchargement du modpack", 28, 82) });
     etape("Mise en place des mods", 82, 84)(0, 0, `${synchro.mods} mods${synchro.retires ? `, ${synchro.retires} retirés` : ""}${synchro.gardes ? `, ${synchro.gardes} réglages personnels gardés` : ""}`);
+    // Un écran de chargement qu'on ne peut pas poser ne doit pas empêcher de jouer.
+    try {
+      poserFenetreAnticipee(dossier);
+    } catch (e) {
+      console.warn("Écran de chargement non réglé :", e.message);
+    }
 
     const utilisateur = await compte.utilisateurMclc();
     if (signal.aborted) throw new Error("annulé");

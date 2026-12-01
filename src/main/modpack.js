@@ -103,4 +103,39 @@ async function synchroniser(dossierJeu, m, choix, { signal, progression }) {
   return { ...r, retires: retires.length, gardes: aGarder.size, mods: voulus.filter((f) => f.chemin.startsWith("mods/")).length };
 }
 
-module.exports = { lireManifeste, synchroniser };
+const JAR_FENETRE = /^oneforallsurvival-earlywindow-.*\.jar$/;
+const LIGNE_FENETRE = /^[ \t]*earlyWindowProvider[ \t]*=[^\r\n]*/m;
+
+// Écran de chargement Lost Island : Forge ne prend la fenêtre du mod que si config/fml.toml la nomme. Ce fichier
+// appartient au joueur (Forge le crée au premier démarrage, la synchronisation ne l'écrase donc jamais) : seule
+// cette ligne est posée, après la synchronisation. Sans le jar, Forge ne montrerait aucune fenêtre : la sienne est
+// rendue. Écrit en UTF-8 sans BOM, que Forge ne lit pas. Vrai si le fichier a changé.
+function poserFenetreAnticipee(dossierJeu) {
+  let mods = [];
+  try {
+    mods = fs.readdirSync(path.join(dossierJeu, "mods"));
+  } catch {}
+  const present = mods.some((nom) => JAR_FENETRE.test(nom));
+  const fichier = path.join(dossierJeu, "config", "fml.toml");
+  let avant = null;
+  try {
+    avant = fs.readFileSync(fichier, "utf8");
+  } catch (e) {
+    if (e.code !== "ENOENT") throw e;
+  }
+  const texte = (avant ?? "").replace(/^﻿/, "");
+  const ligne = (nom) => `earlyWindowProvider = "${nom}"`;
+  let apres = texte;
+  if (present) {
+    if (LIGNE_FENETRE.test(texte)) apres = texte.replace(LIGNE_FENETRE, ligne("lostisland"));
+    else apres = `${texte}${texte && !texte.endsWith("\n") ? "\n" : ""}${ligne("lostisland")}\n`;
+  } else if (LIGNE_FENETRE.exec(texte)?.[0].includes('"lostisland"')) {
+    apres = texte.replace(LIGNE_FENETRE, ligne("fmlearlywindow"));
+  }
+  if (apres === (avant ?? "")) return false;
+  fs.mkdirSync(path.dirname(fichier), { recursive: true });
+  fs.writeFileSync(fichier, apres, "utf8");
+  return true;
+}
+
+module.exports = { lireManifeste, synchroniser, poserFenetreAnticipee };
