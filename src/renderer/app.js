@@ -261,6 +261,7 @@
       el.classList.toggle("enter", p === name);
     }
     if (name === "skin") { window.Skin.show(); chargerSkin(); } else window.Skin.hide();
+    if (name === "mods") rafraichirMods();
     if (name === "news") openNews(currentNews || (site.annonces[0] && site.annonces[0].id));
     paintPageMap(name);
     markTab();
@@ -549,6 +550,29 @@
     }
   }
   const optionActive = (choix, o) => !!choix[o.id];
+  function syncOptions() {
+    document.querySelectorAll("[data-opt]").forEach((i) => {
+      const o = pack.optionnels.find((x) => x.id === i.dataset.opt);
+      i.checked = o ? optionActive(draft.optionnels, o) : false;
+    });
+  }
+  // Relit le contenu du site à chaque ouverture de l'onglet : un mod optionnel ajouté sur le site apparaît
+  // sans relancer le launcher. Site injoignable : on garde la liste déjà affichée.
+  let modsEnCours = false;
+  async function rafraichirMods() {
+    if (modsEnCours) return;
+    modsEnCours = true;
+    try {
+      const p = await li.modpack();
+      if (!p.ok && pack.ok) return;
+      pack = p;
+      renderMods();
+      syncOptions();
+      renderSite(); // le bouton « Jouer » dépend aussi du contenu publié
+    } finally {
+      modsEnCours = false;
+    }
+  }
 
   /* ---------- Réglages avec enregistrement ---------- */
   let dirty = null;
@@ -570,10 +594,7 @@
     $("after").value = draft.apres;
     $("remember").checked = draft.rester;
     $("anim").checked = draft.animations;
-    document.querySelectorAll("[data-opt]").forEach((i) => {
-      const o = pack.optionnels.find((x) => x.id === i.dataset.opt);
-      i.checked = o ? optionActive(draft.optionnels, o) : false;
-    });
+    syncOptions();
     $("about").textContent = `Launcher ${infos.version}`;
   }
   const egal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
